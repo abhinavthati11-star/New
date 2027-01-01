@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "GameTurboLauncher"
-include(":app")
+include(":app", ":simplelauncher")
