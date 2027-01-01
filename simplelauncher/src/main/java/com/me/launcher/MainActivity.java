@@ -18,10 +18,13 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -31,11 +34,17 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
     private TextView status;
+    private TextView cpuUsageText;
+    private TextView ramUsageText;
+    private ProgressBar cpuUsageBar;
+    private ProgressBar ramUsageBar;
     private LinearLayout list;
     private SharedPreferences prefs;
+    private final CpuUsageMonitor cpuUsage = new CpuUsageMonitor();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
@@ -64,6 +73,28 @@ public class MainActivity extends Activity {
         status.setTextColor(0xffdbeafe);
         status.setPadding(0, 8, 0, 12);
         root.addView(status);
+
+        LinearLayout metrics = new LinearLayout(this);
+        metrics.setOrientation(LinearLayout.VERTICAL);
+        metrics.setPadding(16, 12, 16, 12);
+        GradientDrawable metricsBackground = new GradientDrawable();
+        metricsBackground.setColor(0xff142239);
+        metricsBackground.setCornerRadius(18);
+        metrics.setBackground(metricsBackground);
+        TextView metricsTitle = new TextView(this);
+        metricsTitle.setText("LIVE DEVICE PERFORMANCE");
+        metricsTitle.setTextSize(13);
+        metricsTitle.setTextColor(0xff38bdf8);
+        metrics.addView(metricsTitle);
+        cpuUsageText = metricLabel();
+        metrics.addView(cpuUsageText);
+        cpuUsageBar = metricBar(0xff38bdf8);
+        metrics.addView(cpuUsageBar);
+        ramUsageText = metricLabel();
+        metrics.addView(ramUsageText);
+        ramUsageBar = metricBar(0xffa78bfa);
+        metrics.addView(ramUsageBar);
+        root.addView(metrics);
 
         root.addView(button("Clear background apps", v -> clearRam()));
         root.addView(button("Add / remove games", v -> pickGames()));
@@ -152,10 +183,10 @@ public class MainActivity extends Activity {
         return (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
     }
 
-    private long freeMb() {
+    private ActivityManager.MemoryInfo memoryInfo() {
         ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
         ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(memory);
-        return memory.availMem / 1048576;
+        return memory;
     }
 
     private String deviceHeat() {
@@ -170,17 +201,53 @@ public class MainActivity extends Activity {
 
     private void showStatus() {
         Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        String text = "Available RAM: " + freeMb() + " MB";
+        ActivityManager.MemoryInfo memory = memoryInfo();
+        long totalMb = memory.totalMem / 1048576;
+        long availableMb = memory.availMem / 1048576;
+        long usedMb = Math.max(0, totalMb - availableMb);
+        int usedPercent = totalMb > 0 ? (int) (usedMb * 100 / totalMb) : 0;
+        float cpuPercent = cpuUsage.samplePercent();
+        if (Float.isNaN(cpuPercent)) {
+            cpuUsageText.setText("Device CPU usage: sampling / unavailable");
+            cpuUsageBar.setProgress(0);
+        } else {
+            cpuUsageText.setText(String.format(Locale.US,
+                    "Device CPU usage: %.0f%% • %d logical cores",
+                    cpuPercent, Runtime.getRuntime().availableProcessors()));
+            cpuUsageBar.setProgress(Math.round(cpuPercent));
+        }
+        ramUsageText.setText(String.format(Locale.US,
+                "Device RAM: %,d / %,d MB in use (%d%%) • %,d MB available",
+                usedMb, totalMb, usedPercent, availableMb));
+        ramUsageBar.setProgress(usedPercent);
+        String text = "";
         if (battery != null) {
             int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
             int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
             int percent = level >= 0 && scale > 0 ? level * 100 / scale : 0;
             float temperature = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10f;
-            text += "\nBattery: " + percent + "%  •  Battery temperature: " + temperature + " °C";
+            text = "Battery: " + percent + "%  •  Battery temperature: " + temperature + " °C";
             if (temperature >= 40f) text += "\nBattery is hot. Let it cool before playing.";
         }
-        text += "\nDevice heat: " + deviceHeat() + "  •  CPU temperature: not exposed by Android";
+        if (!text.isEmpty()) text += "\n";
+        text += "Device heat: " + deviceHeat() + "  •  CPU temperature: not exposed by Android";
         status.setText(text);
+    }
+
+    private TextView metricLabel() {
+        TextView label = new TextView(this);
+        label.setTextColor(0xffe2e8f0);
+        label.setTextSize(13);
+        label.setPadding(0, 10, 0, 2);
+        return label;
+    }
+
+    private ProgressBar metricBar(int color) {
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgressTintList(ColorStateList.valueOf(color));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xff334155));
+        return bar;
     }
 
     private List<ResolveInfo> apps() {
