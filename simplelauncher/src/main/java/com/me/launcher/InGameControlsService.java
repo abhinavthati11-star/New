@@ -338,55 +338,55 @@ public class InGameControlsService extends Service {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
         }
-
-        private void updateMetrics() {
-            if (status == null) return;
-            ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
-            ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(memory);
-            long totalMb = memory.totalMem / 1048576;
-            long availableMb = memory.availMem / 1048576;
-            long usedMb = Math.max(0, totalMb - availableMb);
-            int usedPercent = totalMb > 0 ? (int) (usedMb * 100 / totalMb) : 0;
-            float cpuPercent = cpuUsage.samplePercent();
-            if (Float.isNaN(cpuPercent)) {
-                status.setText(String.format(Locale.US, "CPU -- • RAM %d%%\n%,d / %,d MB used",
-                        usedPercent, usedMb, totalMb));
-                cpuUsageText.setText("Device CPU usage: sampling / unavailable");
-                cpuUsageBar.setProgress(0);
-            } else {
-                status.setText(String.format(Locale.US, "CPU %.0f%% • RAM %d%%\n%,d / %,d MB used",
-                        cpuPercent, usedPercent, usedMb, totalMb));
-                cpuUsageText.setText(String.format(Locale.US,
-                        "Device CPU usage: %.0f%% • %d logical cores",
-                        cpuPercent, Runtime.getRuntime().availableProcessors()));
-                cpuUsageBar.setProgress(Math.round(cpuPercent));
-            }
-            ramUsageText.setText(String.format(Locale.US,
-                    "Device RAM: %,d / %,d MB in use (%d%%) • %,d MB available",
-                    usedMb, totalMb, usedPercent, availableMb));
-            ramUsageBar.setProgress(usedPercent);
-        }
-
-        private TextView metricLabel() {
-            TextView text = new TextView(this);
-            text.setTextColor(0xffe2e8f0);
-            text.setTextSize(11);
-            text.setPadding(0, 6, 0, 0);
-            return text;
-        }
-
-        private ProgressBar metricBar(int color) {
-            ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-            bar.setMax(100);
-            bar.setProgressTintList(ColorStateList.valueOf(color));
-            bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xff334155));
-            return bar;
-        }
         boolean on = manager.getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_PRIORITY;
         manager.setInterruptionFilter(on
                 ? NotificationManager.INTERRUPTION_FILTER_PRIORITY
                 : NotificationManager.INTERRUPTION_FILTER_ALL);
         Toast.makeText(this, on ? "Do Not Disturb enabled." : "Do Not Disturb disabled.", Toast.LENGTH_SHORT).show();
+    }
+
+    private void updateMetrics() {
+        if (status == null) return;
+        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+        ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(memory);
+        long totalMb = memory.totalMem / 1048576;
+        long availableMb = memory.availMem / 1048576;
+        long usedMb = Math.max(0, totalMb - availableMb);
+        int usedPercent = totalMb > 0 ? (int) (usedMb * 100 / totalMb) : 0;
+        float cpuPercent = cpuUsage.samplePercent();
+        if (Float.isNaN(cpuPercent)) {
+            status.setText(String.format(Locale.US, "CPU -- • RAM %d%%\n%,d / %,d MB used",
+                    usedPercent, usedMb, totalMb));
+            cpuUsageText.setText("Device CPU usage: sampling / unavailable");
+            cpuUsageBar.setProgress(0);
+        } else {
+            status.setText(String.format(Locale.US, "CPU %.0f%% • RAM %d%%\n%,d / %,d MB used",
+                    cpuPercent, usedPercent, usedMb, totalMb));
+            cpuUsageText.setText(String.format(Locale.US,
+                    "Device CPU usage: %.0f%% • %d logical cores",
+                    cpuPercent, Runtime.getRuntime().availableProcessors()));
+            cpuUsageBar.setProgress(Math.round(cpuPercent));
+        }
+        ramUsageText.setText(String.format(Locale.US,
+                "Device RAM: %,d / %,d MB in use (%d%%) • %,d MB available",
+                usedMb, totalMb, usedPercent, availableMb));
+        ramUsageBar.setProgress(usedPercent);
+    }
+
+    private TextView metricLabel() {
+        TextView text = new TextView(this);
+        text.setTextColor(0xffe2e8f0);
+        text.setTextSize(11);
+        text.setPadding(0, 6, 0, 0);
+        return text;
+    }
+
+    private ProgressBar metricBar(int color) {
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgressTintList(ColorStateList.valueOf(color));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xff334155));
+        return bar;
     }
 
     private void attachDrag(View handle) {
